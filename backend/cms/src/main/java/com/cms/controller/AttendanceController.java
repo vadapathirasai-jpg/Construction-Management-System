@@ -21,7 +21,20 @@ public class AttendanceController {
 
     @PostMapping
     public Attendance createAttendance(@RequestBody Attendance attendance) {
-        return attendanceService.saveAttendance(attendance);
+        return attendanceService.saveOrUpdate(attendance);
+    }
+
+    @PostMapping("/batch")
+    public List<Attendance> batchAttendance(@RequestBody List<Attendance> attendances) {
+        return attendanceService.saveOrUpdateBatch(attendances);
+    }
+
+    @GetMapping("/range")
+    public List<Attendance> getAttendanceByRange(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String project) {
+        return attendanceService.getAttendanceByDateRange(startDate, endDate, project);
     }
 
     @GetMapping

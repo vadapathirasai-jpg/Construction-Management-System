@@ -16,6 +16,10 @@ public interface AttendanceRepository extends JpaRepository<Attendance, String> 
 
     List<Attendance> findByDate(LocalDate date);
 
+    List<Attendance> findByDateBetween(LocalDate startDate, LocalDate endDate);
+
+    List<Attendance> findByProjectAndDateBetween(String project, LocalDate startDate, LocalDate endDate);
+
     List<Attendance> findByProject(String project);
 
     List<Attendance> findByWorkerId(String workerId);

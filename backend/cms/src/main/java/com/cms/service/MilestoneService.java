@@ -21,6 +21,10 @@ public class MilestoneService {
     private ProjectAssignmentService projectAssignmentService;
 
     public List<Milestone> getMilestonesForProject(String projectId) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (!projectAssignmentService.canUserAccessProject(email, projectId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
         return milestoneRepository.findByProjectId(projectId);
     }
 
@@ -72,6 +76,11 @@ public class MilestoneService {
     }
 
     public Integer computeProjectProgress(String projectId) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (!projectAssignmentService.canUserAccessProject(email, projectId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
         List<Milestone> milestones = milestoneRepository.findByProjectId(projectId);
         if (milestones == null || milestones.isEmpty()) {
             return null;

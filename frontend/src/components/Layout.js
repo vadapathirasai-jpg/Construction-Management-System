@@ -6,13 +6,13 @@ import { useAppData } from "../context/AppData";
 const navigation = [
   ["Dashboard", "/dashboard", "dashboard", null],
   ["Projects", "/projects", "projects", null],
-  ["Workers", "/workers", "workers", "viewWorkers"],
+  ["Labor & Wages", "/workers", "workers", "viewWorkers"],
   ["Materials", "/materials", "materials", "viewMaterials"],
   ["Expenses", "/expenses", "expenses", "manageExpenses"],
   ["Progress", "/progress", "progress", null],
   ["Daily Reports", "/daily-reports", "progress", "dailyReport"],
-  ["Reports", "/reports", "expenses", "viewReports"],
-  ["Users", "/users", "profile", "manageUsers"],
+  ["Analytics & Reports", "/reports", "expenses", "viewReports"],
+  ["Data Governance & Users", "/users", "profile", "manageUsers"],
   ["Vendors", "/vendors", "building", "viewVendors"],
   ["Payments", "/payments", "check", "viewPayments"],
 ];

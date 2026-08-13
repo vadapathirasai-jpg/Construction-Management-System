@@ -101,9 +101,18 @@ public class ProjectService {
 
     public void deleteProject(String id) {
         Project project = projectRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
-        if (!"Completed".equals(project.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only completed projects can be deleted");
+        
+        // Data Governance: Check if project contains financial records or material logs
+        boolean hasExpenses = !expenseRepository.findByProjectId(id).isEmpty();
+        boolean hasMaterials = !materialRepository.findByProjectId(id).isEmpty();
+        
+        if (hasExpenses || hasMaterials || "Completed".equalsIgnoreCase(project.getStatus())) {
+            // Soft-delete / Archive project to preserve legal, financial, and tax audit trails
+            project.setStatus("Archived");
+            projectRepository.save(project);
+            return;
         }
+        
         projectRepository.delete(project);
     }
 

@@ -57,7 +57,7 @@ public class FinancialSummaryService {
         
         BigDecimal totalExpenses = BigDecimal.ZERO;
         for (Expense e : expenses) {
-            if (e.getAmount() != null) {
+            if (e.getAmount() != null && !"Rejected".equalsIgnoreCase(e.getApproval())) {
                 totalExpenses = totalExpenses.add(e.getAmount());
             }
         }

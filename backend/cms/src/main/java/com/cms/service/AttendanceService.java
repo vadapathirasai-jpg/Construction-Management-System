@@ -5,14 +5,18 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.cms.entity.Attendance;
 import com.cms.repository.AttendanceRepository;
+import com.cms.service.ProjectAssignmentService;
 
 @Service
 public class AttendanceService {
@@ -20,8 +24,18 @@ public class AttendanceService {
     @Autowired
     private AttendanceRepository attendanceRepository;
 
+    @Autowired
+    private ProjectAssignmentService projectAssignmentService;
+
     public Attendance saveAttendance(Attendance attendance) {
         validateAttendance(attendance);
+
+        if (attendance.getProject() != null && !attendance.getProject().isBlank()) {
+            String email = SecurityContextHolder.getContext().getAuthentication().getName();
+            if (!projectAssignmentService.canUserAccessProject(email, attendance.getProject())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+            }
+        }
 
         if (attendanceRepository.existsByWorkerIdAndDate(attendance.getWorkerId(), attendance.getDate())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, 
@@ -32,20 +46,85 @@ public class AttendanceService {
         return attendanceRepository.save(attendance);
     }
 
+    public Attendance saveOrUpdate(Attendance attendance) {
+        validateAttendance(attendance);
+
+        if (attendance.getProject() != null && !attendance.getProject().isBlank()) {
+            String email = SecurityContextHolder.getContext().getAuthentication().getName();
+            if (!projectAssignmentService.canUserAccessProject(email, attendance.getProject())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+            }
+        }
+
+        java.util.Optional<Attendance> existingOpt = attendanceRepository.findByWorkerIdAndDate(attendance.getWorkerId(), attendance.getDate());
+        if (existingOpt.isPresent()) {
+            Attendance existing = existingOpt.get();
+            existing.setStatus(attendance.getStatus());
+            existing.setRemarks(attendance.getRemarks());
+            existing.setWorkerName(attendance.getWorkerName());
+            existing.setProject(attendance.getProject());
+            return attendanceRepository.save(existing);
+        } else {
+            attendance.setAttendanceId(generateAttendanceId());
+            return attendanceRepository.save(attendance);
+        }
+    }
+
+    public List<Attendance> saveOrUpdateBatch(List<Attendance> attendances) {
+        List<Attendance> savedList = new java.util.ArrayList<>();
+        if (attendances != null) {
+            for (Attendance att : attendances) {
+                savedList.add(saveOrUpdate(att));
+            }
+        }
+        return savedList;
+    }
+
     public List<Attendance> getAllAttendance() {
-        return attendanceRepository.findAll();
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Attendance> list = attendanceRepository.findAll();
+
+        if (isAdmin) {
+            return list;
+        }
+
+        return list.stream()
+                .filter(a -> a.getProject() != null && projectAssignmentService.canUserAccessProject(email, a.getProject()))
+                .collect(Collectors.toList());
     }
 
     public Attendance getAttendanceById(String id) {
-        return attendanceRepository.findById(id)
+        Attendance attendance = attendanceRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (attendance.getProject() != null && !projectAssignmentService.canUserAccessProject(email, attendance.getProject())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
+        return attendance;
     }
 
     public Attendance updateAttendance(String id, Attendance updated) {
         Attendance existing = attendanceRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found"));
 
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (existing.getProject() != null && !projectAssignmentService.canUserAccessProject(email, existing.getProject())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
         validateAttendance(updated);
+
+        if (updated.getProject() != null && !updated.getProject().isBlank()) {
+            if (!projectAssignmentService.canUserAccessProject(email, updated.getProject())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+            }
+        }
 
         // Check if unique constraint is violated by changing workerId or date
         attendanceRepository.findByWorkerIdAndDate(updated.getWorkerId(), updated.getDate())
@@ -67,26 +146,96 @@ public class AttendanceService {
     }
 
     public void deleteAttendance(String id) {
-        if (!attendanceRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found");
+        Attendance existing = attendanceRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (existing.getProject() != null && !projectAssignmentService.canUserAccessProject(email, existing.getProject())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
         }
-        attendanceRepository.deleteById(id);
+
+        attendanceRepository.delete(existing);
     }
 
     public List<Attendance> getAttendanceByDate(LocalDate date) {
-        return attendanceRepository.findByDate(date);
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Attendance> list = attendanceRepository.findByDate(date);
+        if (isAdmin) {
+            return list;
+        }
+
+        return list.stream()
+                .filter(a -> a.getProject() != null && projectAssignmentService.canUserAccessProject(email, a.getProject()))
+                .collect(Collectors.toList());
+    }
+
+    public List<Attendance> getAttendanceByDateRange(LocalDate startDate, LocalDate endDate, String project) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Attendance> list;
+        if (project != null && !project.isBlank()) {
+            if (!isAdmin && !projectAssignmentService.canUserAccessProject(email, project)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+            }
+            list = attendanceRepository.findByProjectAndDateBetween(project, startDate, endDate);
+        } else {
+            list = attendanceRepository.findByDateBetween(startDate, endDate);
+        }
+
+        if (isAdmin) {
+            return list;
+        }
+
+        return list.stream()
+                .filter(a -> a.getProject() != null && projectAssignmentService.canUserAccessProject(email, a.getProject()))
+                .collect(Collectors.toList());
     }
 
     public List<Attendance> getAttendanceByProject(String project) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (!projectAssignmentService.canUserAccessProject(email, project)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
         return attendanceRepository.findByProject(project);
     }
 
     public List<Attendance> getAttendanceByWorkerId(String workerId) {
-        return attendanceRepository.findByWorkerId(workerId);
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Attendance> list = attendanceRepository.findByWorkerId(workerId);
+        if (isAdmin) {
+            return list;
+        }
+
+        return list.stream()
+                .filter(a -> a.getProject() != null && projectAssignmentService.canUserAccessProject(email, a.getProject()))
+                .collect(Collectors.toList());
     }
 
     public List<Attendance> getAttendanceByStatus(String status) {
-        return attendanceRepository.findByStatus(status);
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Attendance> list = attendanceRepository.findByStatus(status);
+        if (isAdmin) {
+            return list;
+        }
+
+        return list.stream()
+                .filter(a -> a.getProject() != null && projectAssignmentService.canUserAccessProject(email, a.getProject()))
+                .collect(Collectors.toList());
     }
 
     public Map<String, Object> getTodayStats() {

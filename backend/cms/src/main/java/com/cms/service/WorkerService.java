@@ -2,9 +2,12 @@ package com.cms.service;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -13,7 +16,6 @@ import com.cms.entity.Worker;
 import com.cms.repository.ProjectRepository;
 import com.cms.repository.WorkerRepository;
 import com.cms.service.ProjectAssignmentService;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 public class WorkerService {
@@ -41,11 +43,32 @@ public class WorkerService {
     }
 
     public List<Worker> getAllWorkers() {
-        return workerRepository.findAll();
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Worker> workers = workerRepository.findAll();
+
+        if (isAdmin) {
+            return workers;
+        }
+
+        return workers.stream()
+                .filter(w -> w.getProject() != null && projectAssignmentService.canUserAccessProject(email, w.getProject().getId()))
+                .collect(Collectors.toList());
     }
 
     public Worker getWorkerById(String id) {
-        return workerRepository.findById(id).orElse(null);
+        Worker worker = workerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Worker not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (worker.getProject() != null && !projectAssignmentService.canUserAccessProject(email, worker.getProject().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
+        return worker;
     }
 
     public Worker updateWorker(String id, Worker newWorker) {

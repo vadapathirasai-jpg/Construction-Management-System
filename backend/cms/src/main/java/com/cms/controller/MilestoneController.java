@@ -34,4 +34,13 @@ public class MilestoneController {
     public void deleteMilestone(@PathVariable String id) {
         milestoneService.deleteMilestone(id);
     }
+
+    @GetMapping("/projects/{projectId}/progress")
+    public java.util.Map<String, Object> getProjectProgress(@PathVariable String projectId) {
+        Integer progress = milestoneService.computeProjectProgress(projectId);
+        java.util.Map<String, Object> map = new java.util.HashMap<>();
+        map.put("projectId", projectId);
+        map.put("progress", progress);
+        return map;
+    }
 }

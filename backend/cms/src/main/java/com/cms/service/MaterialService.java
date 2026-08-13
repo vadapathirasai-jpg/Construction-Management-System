@@ -2,12 +2,15 @@ package com.cms.service;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -19,7 +22,6 @@ import com.cms.repository.MaterialRepository;
 import com.cms.repository.ProjectRepository;
 import com.cms.repository.MaterialPriceHistoryRepository;
 import com.cms.service.ProjectAssignmentService;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 @Service
 public class MaterialService {
@@ -60,11 +62,32 @@ public class MaterialService {
     }
 
     public List<Material> getAllMaterials() {
-        return materialRepository.findAll();
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Material> materials = materialRepository.findAll();
+
+        if (isAdmin) {
+            return materials;
+        }
+
+        return materials.stream()
+                .filter(m -> m.getProject() != null && projectAssignmentService.canUserAccessProject(email, m.getProject().getId()))
+                .collect(Collectors.toList());
     }
 
     public Material getMaterialById(String id) {
-        return materialRepository.findById(id).orElse(null);
+        Material material = materialRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Material not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (material.getProject() != null && !projectAssignmentService.canUserAccessProject(email, material.getProject().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
+        return material;
     }
 
     public Material updateMaterial(String id, Material updated) {
@@ -106,7 +129,15 @@ public class MaterialService {
     }
 
     public void deleteMaterial(String id) {
-        materialRepository.deleteById(id);
+        Material material = materialRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Material not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (material.getProject() != null && !projectAssignmentService.canUserAccessProject(email, material.getProject().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
+        materialRepository.delete(material);
     }
     
     private Project validateProject(Project project) {
@@ -168,9 +199,14 @@ public class MaterialService {
         }
 
         double percentageChange = (last.getNewCost().doubleValue() - first.getNewCost().doubleValue()) / first.getNewCost().doubleValue();
-        double annualRate = percentageChange * (365.25 / daysBetween);
+        
+        // Dampen short-span extrapolation to avoid unrealistic annualized swings
+        double effectiveDays = Math.max(30.0, (double) daysBetween);
+        double annualRate = percentageChange * (365.25 / effectiveDays);
 
-        return (int) Math.round(annualRate * 100);
+        // Clamp between -50% and +50% annualized construction cost inflation
+        int clampedPercent = (int) Math.round(Math.max(-50.0, Math.min(50.0, annualRate * 100)));
+        return clampedPercent;
     }
 
     public BudgetGapEstimate estimateInflationGap(String materialId, double remainingQuantityNeeded, LocalDate projectEndDate) {
