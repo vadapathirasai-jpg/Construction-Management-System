@@ -37,7 +37,10 @@ export default function GanttChart() {
 
   if (loading) return <Card className="p-6"><LoadingState /></Card>;
 
-  const activeProjects = data.filter((p) => p.status === "Active");
+  const activeProjects = data.filter((p) => {
+    const s = String(p.status || "").trim().toLowerCase();
+    return s === "active" || s === "in progress" || s === "on track";
+  });
 
   if (!activeProjects.length) {
     return (

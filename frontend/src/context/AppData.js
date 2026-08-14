@@ -5,9 +5,9 @@ const API_BASE = "http://localhost:8080";
 
 const permissions = {
   Admin: ["manageUsers", "createProject", "manageWorkers", "manageMaterials", "manageExpenses", "viewReports", "dailyReport", "delete", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones", "manageVendors", "managePayments", "viewPayments", "viewVendors"],
-  "Project Manager": ["manageMaterials", "manageExpenses", "viewReports", "dailyReport", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones", "approvePayments", "viewPayments"],
+  "Project Manager": ["manageWorkers", "manageMaterials", "manageExpenses", "viewReports", "dailyReport", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones", "approvePayments", "viewPayments"],
   "Site Engineer": ["manageWorkers", "viewReports", "dailyReport", "viewWorkers", "viewMaterials", "viewMilestones", "createPayment", "viewPayments"],
-  Accountant: ["manageExpenses", "viewReports", "viewMilestones", "manageVendors", "processPayments", "viewPayments", "viewVendors"],
+  Accountant: ["manageExpenses", "viewReports", "viewMilestones", "manageVendors", "processPayments", "viewPayments", "viewVendors", "viewWorkers"],
 };
 
 const normalizeRole = (role) => {
@@ -17,6 +17,7 @@ const normalizeRole = (role) => {
   if (r === "PROJECT MANAGER" || r === "PROJECT_MANAGER") return "Project Manager";
   if (r === "SITE ENGINEER" || r === "SITE_ENGINEER") return "Site Engineer";
   if (r === "ACCOUNTANT") return "Accountant";
+  if (r === "NONE") return "None";
   return role;
 };
 

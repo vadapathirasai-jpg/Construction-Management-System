@@ -113,7 +113,9 @@ export default function LaborWages() {
         if (selectedProject) {
           const pName = w.project?.name || w.project;
           const pId = w.project?.id || w.project;
-          if (pName !== selectedProject && pId !== selectedProject) {
+          const projectObj = projects.find((p) => p.id === selectedProject);
+          const projectName = projectObj ? projectObj.name : "";
+          if (pName !== selectedProject && pId !== selectedProject && pName !== projectName) {
             return false;
           }
         }
@@ -708,7 +710,7 @@ export default function LaborWages() {
                 >
                   <option value="">All Projects ({projects.length})</option>
                   {projects.map((p) => (
-                    <option key={p.id} value={p.name || p.id}>
+                    <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
@@ -943,7 +945,7 @@ export default function LaborWages() {
                   >
                     <option value="">All Projects</option>
                     {projects.map((p) => (
-                      <option key={p.id} value={p.name || p.id}>
+                      <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
                     ))}
@@ -1157,7 +1159,7 @@ export default function LaborWages() {
                   >
                     <option value="">All Projects</option>
                     {projects.map((p) => (
-                      <option key={p.id} value={p.name || p.id}>
+                      <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
                     ))}

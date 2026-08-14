@@ -37,7 +37,7 @@ public class UserService {
         if (userRepository.count() == 0) {
             user.setRole("ADMIN");
         } else if (!isCallerAuthenticatedAdmin()) {
-            user.setRole("SITE ENGINEER");
+            user.setRole("NONE");
         }
 
     	//check name not empty
@@ -146,6 +146,8 @@ public class UserService {
                 user.setRole("SITE ENGINEER");
             } else if ("ACCOUNTANT".equalsIgnoreCase(rawRole)) {
                 user.setRole("ACCOUNTANT");
+            } else if ("NONE".equalsIgnoreCase(rawRole)) {
+                user.setRole("NONE");
             } else {
                 user.setRole(rawRole);
             }

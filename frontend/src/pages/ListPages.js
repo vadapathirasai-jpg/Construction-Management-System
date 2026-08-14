@@ -79,8 +79,11 @@ function RecordModal({ type, mode, record, onClose, onSave, saving = false, save
   const submit = async () => {
     const nextErrors = {};
     config.fields.forEach(([key, label]) => { 
-      if (values[key] === undefined || values[key] === "" || values[key] === null) {
+      const val = values[key];
+      if (val === undefined || val === "" || val === null) {
         nextErrors[key] = `${label} is required`; 
+      } else if (typeof val === "object" && val !== null && !val.id) {
+        nextErrors[key] = `${label} is required`;
       }
     });
     if (type === "projects" && values.start && values.end && values.end < values.start) nextErrors.end = "End date must be after start date";
@@ -131,6 +134,23 @@ function RecordModal({ type, mode, record, onClose, onSave, saving = false, save
               </option>
             ))}
           </select>
+        ) : key === "vendor" && type !== "vendors" ? (
+          <select
+            disabled={isView}
+            className="form-control disabled:bg-slate-50"
+            value={values.vendor?.id || (typeof values.vendor === "string" ? values.vendor : "")}
+            onChange={(event) => {
+              const val = event.target.value;
+              setValues({ ...values, vendor: val ? { id: val } : null });
+            }}
+          >
+            <option value="">Select vendor</option>
+            {data.vendors.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
         ) : typeName === "select" ? (
           <select disabled={isView} className="form-control disabled:bg-slate-50" value={values[key] || ""} onChange={(event) => setValues({ ...values, [key]: event.target.value })}><option value="">Select {label.toLowerCase()}</option>{options && options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
         ) : (
@@ -165,7 +185,9 @@ function PageShell({ type, columns, renderRow, extraFilters, summary }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const permission = { projects: "createProject", workers: "manageWorkers", materials: "manageMaterials", expenses: "manageExpenses" }[type];
-  const canManage = data.can(permission);
+  const canManage = ["vendors", "payments"].includes(type)
+    ? ["Admin", "Accountant"].includes(data.currentUser.role) || (type === "payments" && data.currentUser.role === "Site Engineer")
+    : data.can(permission);
   useEffect(() => {
     if (location.state?.openAdd) {
       const initialRecord = location.state.projectId ? { project: { id: location.state.projectId } } : null;

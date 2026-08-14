@@ -36,7 +36,7 @@ export default function DataGovernance() {
 
   // User Management Form Modal
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
-  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", confirmPassword: "", role: "SITE ENGINEER", status: "Active" });
+  const [userForm, setUserForm] = useState({ name: "", email: "", password: "", confirmPassword: "", role: "NONE", status: "Active" });
   const [userFormError, setUserFormError] = useState("");
   const [savingUser, setSavingUser] = useState(false);
 
@@ -207,7 +207,7 @@ export default function DataGovernance() {
       const result = await add("users", payload);
       if (result?.success) {
         setIsUserModalOpen(false);
-        setUserForm({ name: "", email: "", password: "", confirmPassword: "", role: "SITE ENGINEER", status: "Active" });
+        setUserForm({ name: "", email: "", password: "", confirmPassword: "", role: "NONE", status: "Active" });
       } else {
         setUserFormError(result?.error || "Failed to create user account.");
       }

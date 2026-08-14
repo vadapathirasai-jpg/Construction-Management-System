@@ -238,7 +238,7 @@ export default function Register() {
               <h2 className="text-2xl font-extrabold font-industry uppercase tracking-wider text-blueprint-navy">REGISTER CREW PASS</h2>
               <p className="mt-1 text-xs font-medium text-blueprint-navy/60 uppercase tracking-wide">Create your role-based operations account.</p>
               <p className="mt-2 text-xs font-semibold text-blueprint-navy/70 bg-[#F7F5F0] border border-blueprint-navy/10 p-3">
-                Your account starts with Site Engineer access. An administrator can upgrade your role after registration.
+                Your account starts with no access. An administrator must assign a role after registration.
               </p>
 
               <form className="mt-7 space-y-4" onSubmit={handleSubmit}>

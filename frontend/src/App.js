@@ -3,7 +3,7 @@ import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import Materials from "./pages/Materials";
 import LaborWages from "./pages/LaborWages";
-import { Expenses, Projects, Vendors, Payments } from "./pages/ListPages";
+import { Expenses, Projects, Vendors, Payments, Workers } from "./pages/ListPages";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Profile from "./pages/Profile";
@@ -30,7 +30,8 @@ function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/:id" element={<ProjectDetail />} />
-        <Route path="/workers" element={<Authorized permission="viewWorkers"><LaborWages /></Authorized>} />
+        <Route path="/workers" element={<Authorized permission="viewWorkers"><Workers /></Authorized>} />
+        <Route path="/labor-wages" element={<Authorized permission="viewWorkers"><LaborWages /></Authorized>} />
         <Route path="/materials" element={<Authorized permission="viewMaterials"><Materials /></Authorized>} />
         <Route path="/expenses" element={<Authorized permission="manageExpenses"><Expenses /></Authorized>} />
         <Route path="/progress" element={<Progress />} />

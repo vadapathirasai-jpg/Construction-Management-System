@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -59,11 +61,40 @@ public class ProjectService {
     }
 
     public List<Project> getAllProjects() {
-        return projectRepository.findAll();
+        String email = SecurityContextHolder.getContext().getAuthentication() != null
+                ? SecurityContextHolder.getContext().getAuthentication().getName()
+                : "";
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        List<Project> projects = projectRepository.findAll();
+
+        if (isAdmin) {
+            return projects;
+        }
+
+        return projects.stream()
+                .filter(p -> p.getId() != null && projectAssignmentService.canUserAccessProject(email, p.getId()))
+                .collect(Collectors.toList());
     }
 
     public Project getProjectById(String id) {
-        return projectRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not exit"));
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+
+        String email = SecurityContextHolder.getContext().getAuthentication() != null
+                ? SecurityContextHolder.getContext().getAuthentication().getName()
+                : "";
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        if (!isAdmin && !projectAssignmentService.canUserAccessProject(email, project.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
+        }
+
+        return project;
     }
 
     public Project updateProject(String id, Project newProject) {
@@ -148,7 +179,30 @@ public class ProjectService {
     }
 
     public List<ProjectGanttSummary> getGanttSummaries(String role) {
+        String email = SecurityContextHolder.getContext().getAuthentication() != null
+                ? SecurityContextHolder.getContext().getAuthentication().getName()
+                : "";
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ADMIN"));
+
+        System.out.println("[DIAGNOSTICS] getGanttSummaries called with role: " + role + ", email: " + email + ", isAdmin: " + isAdmin);
+
         List<Project> allProjects = projectRepository.findAll();
+        System.out.println("[DIAGNOSTICS] Total projects in DB: " + allProjects.size());
+
+        if (!isAdmin) {
+            allProjects = allProjects.stream()
+                    .filter(p -> {
+                        boolean access = p.getId() != null && projectAssignmentService.canUserAccessProject(email, p.getId());
+                        System.out.println("[DIAGNOSTICS] Project: " + p.getName() + " (id: " + p.getId() + "), access: " + access);
+                        return access;
+                    })
+                    .collect(Collectors.toList());
+        }
+
+        System.out.println("[DIAGNOSTICS] Projects after filtering: " + allProjects.size());
+
         List<ProjectGanttSummary> summaries = new ArrayList<>();
 
         for (Project project : allProjects) {

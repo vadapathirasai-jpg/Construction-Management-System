@@ -79,19 +79,49 @@ public class ProjectAssignmentService {
         if (!userRepository.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found.");
         }
-        return projectAssignmentRepository.findByUserId(userId).stream()
+
+        List<Project> projects = new java.util.ArrayList<>(
+            projectAssignmentRepository.findByUserId(userId).stream()
                 .map(ProjectAssignment::getProject)
+                .toList()
+        );
+
+        List<Project> managedProjects = projectRepository.findAll().stream()
+                .filter(p -> p.getManager() != null && userId.equals(p.getManager().getId()))
+                .filter(p -> projects.stream().noneMatch(existing -> existing.getId().equals(p.getId())))
                 .toList();
+
+        projects.addAll(managedProjects);
+        return projects;
     }
 
     public boolean canUserAccessProject(String userEmail, String projectId) {
-        User user = userRepository.findByEmail(userEmail).orElse(null);
+        if (userEmail == null) {
+            return false;
+        }
+        User user = userRepository.findByEmail(userEmail.trim()).orElse(null);
+        if (user == null) {
+            user = userRepository.findByEmail(userEmail.trim().toLowerCase()).orElse(null);
+        }
+        if (user == null) {
+            user = userRepository.findAll().stream()
+                    .filter(u -> userEmail.trim().equalsIgnoreCase(u.getEmail()))
+                    .findFirst()
+                    .orElse(null);
+        }
         if (user == null) {
             return false;
         }
         if ("ADMIN".equals(user.getRole())) {
             return true;
         }
+
+        // Direct manager assignment check on project entity
+        Project project = projectRepository.findById(projectId).orElse(null);
+        if (project != null && project.getManager() != null && user.getId().equals(project.getManager().getId())) {
+            return true;
+        }
+
         if (!projectAssignmentRepository.existsByProjectIdAndUserId(projectId, user.getId())) {
             return false;
         }

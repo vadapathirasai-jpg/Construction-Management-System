@@ -112,7 +112,9 @@ export default function Materials() {
         if (selectedProject) {
           const pName = m.project?.name || m.project;
           const pId = m.project?.id || m.project;
-          if (pName !== selectedProject && pId !== selectedProject) {
+          const projectObj = projects.find((p) => p.id === selectedProject);
+          const projectName = projectObj ? projectObj.name : "";
+          if (pName !== selectedProject && pId !== selectedProject && pName !== projectName) {
             return false;
           }
         }
@@ -580,7 +582,7 @@ export default function Materials() {
             >
               <option value="">All Projects ({projects.length})</option>
               {projects.map((p) => (
-                <option key={p.id} value={p.name || p.id}>
+                <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
