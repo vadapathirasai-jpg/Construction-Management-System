@@ -22,14 +22,6 @@ const definitions = {
     filterKey: "category", filterLabel: "All categories", filterOptions: ["Materials", "Labor", "Equipment", "Permits", "Transport"],
     fields: [["date", "Date", "date"], ["description", "Description"], ["project", "Project"], ["category", "Category", "select", ["Materials", "Labor", "Equipment", "Permits", "Transport"]], ["amount", "Amount", "number"], ["approval", "Approval", "select", ["Pending", "Approved"]]],
   },
-  vendors: {
-    title: "Vendors", description: "Manage global suppliers and vendors.", filterKey: "status", filterLabel: "All statuses", filterOptions: ["Active", "Inactive"],
-    fields: [["name", "Name"], ["contactPerson", "Contact Person"], ["phoneNumber", "Phone Number"], ["email", "Email"], ["address", "Address"], ["status", "Status", "select", ["Active", "Inactive"]]],
-  },
-  payments: {
-    title: "Payments", description: "Manage project payments and view statuses.", filterKey: "status", filterLabel: "All statuses", filterOptions: ["PENDING_APPROVAL", "APPROVED", "PAID", "REJECTED"],
-    fields: [["project", "Project"], ["vendor", "Vendor"], ["description", "Description"], ["amount", "Amount", "number"], ["dueDate", "Due Date", "date"]],
-  },
 };
 
 function useFilteredRows(rows, filterKey) {
@@ -134,23 +126,6 @@ function RecordModal({ type, mode, record, onClose, onSave, saving = false, save
               </option>
             ))}
           </select>
-        ) : key === "vendor" && type !== "vendors" ? (
-          <select
-            disabled={isView}
-            className="form-control disabled:bg-slate-50"
-            value={values.vendor?.id || (typeof values.vendor === "string" ? values.vendor : "")}
-            onChange={(event) => {
-              const val = event.target.value;
-              setValues({ ...values, vendor: val ? { id: val } : null });
-            }}
-          >
-            <option value="">Select vendor</option>
-            {data.vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
         ) : typeName === "select" ? (
           <select disabled={isView} className="form-control disabled:bg-slate-50" value={values[key] || ""} onChange={(event) => setValues({ ...values, [key]: event.target.value })}><option value="">Select {label.toLowerCase()}</option>{options && options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
         ) : (
@@ -185,9 +160,7 @@ function PageShell({ type, columns, renderRow, extraFilters, summary }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const permission = { projects: "createProject", workers: "manageWorkers", materials: "manageMaterials", expenses: "manageExpenses" }[type];
-  const canManage = ["vendors", "payments"].includes(type)
-    ? ["Admin", "Accountant"].includes(data.currentUser.role) || (type === "payments" && data.currentUser.role === "Site Engineer")
-    : data.can(permission);
+  const canManage = data.can(permission);
   useEffect(() => {
     if (location.state?.openAdd) {
       const initialRecord = location.state.projectId ? { project: { id: location.state.projectId } } : null;
@@ -227,31 +200,6 @@ function PageShell({ type, columns, renderRow, extraFilters, summary }) {
       if (record.approval === "Pending" && ["Admin", "Project Manager"].includes(data.currentUser.role)) {
         onApprove = () => data.update("expenses", { ...record, approval: "Approved" });
       }
-    } else if (type === "payments") {
-      canDelete = data.currentUser.role === "Admin";
-      if (record.status === "PENDING_APPROVAL" && ["Admin", "Project Manager"].includes(data.currentUser.role)) {
-        onApprove = async () => {
-          await data.authFetch(`${data.API_BASE}/payments/${record.id}/approve`, { method: "PUT" });
-          data.refresh();
-        };
-        onReject = async () => {
-          await data.authFetch(`${data.API_BASE}/payments/${record.id}/reject`, { method: "PUT" });
-          data.refresh();
-        };
-      }
-      if (record.status === "APPROVED" && ["Admin", "Accountant"].includes(data.currentUser.role)) {
-        onProcess = () => {
-          const method = window.prompt("Enter payment method (e.g. BANK_TRANSFER, CHEQUE):", "BANK_TRANSFER");
-          if (!method) return;
-          const ref = window.prompt("Enter transaction reference (optional):", "");
-          data.authFetch(`${data.API_BASE}/payments/${record.id}/process`, {
-            method: "PUT",
-            body: JSON.stringify({ paymentMethod: method, transactionReference: ref, paidDate: new Date().toISOString().slice(0, 10) })
-          }).then(() => data.refresh());
-        };
-      }
-    } else if (type === "vendors") {
-      canDelete = ["Admin", "Accountant"].includes(data.currentUser.role);
     } else {
       canDelete = data.can("delete") || data.currentUser.role === "Project Manager";
     }
@@ -270,7 +218,7 @@ function PageShell({ type, columns, renderRow, extraFilters, summary }) {
       onApprove,
       onReject,
       onProcess,
-      canManage: ["vendors", "payments"].includes(type) ? ["Admin", "Accountant"].includes(data.currentUser.role) || (type === "payments" && data.currentUser.role === "Site Engineer") : canManage,
+      canManage,
       canDelete
     };
   };
@@ -298,78 +246,8 @@ export function Workers() {
   return <PageShell type="workers" columns={[{ label: "Name", key: "name" }, { label: "Role", key: "role" }, "Phone", { label: "Daily Wage", key: "wage" }, { label: "Assigned Project", key: "project" }, { label: "Status", key: "status" }, "Actions"]} renderRow={(w, actions) => <tr key={w.id}><td className="px-5 py-4"><p className="font-medium">{w.name}</p><p className="mt-1 text-xs text-slate-400">{w.id}</p></td><td className="px-5 py-4 text-slate-600">{w.role}</td><td className="whitespace-nowrap px-5 py-4 text-slate-600">{w.phone}</td><td className="px-5 py-4 font-medium">{formatCurrency(w.wage)}</td><td className="px-5 py-4 text-slate-600">{w.project?.name || w.project || "Unassigned"}</td><td className="px-5 py-4"><StatusBadge status={w.status} /></td><td className="px-5 py-4">{actions}</td></tr>} />;
 }
 
-function MaterialRow({ m, actions }) {
-  const { authFetch, API_BASE } = useAppData();
-  const [trend, setTrend] = useState(null);
-  const [explanation, setExplanation] = useState(null);
-  const [loadingExplanation, setLoadingExplanation] = useState(false);
-
-  useEffect(() => {
-    authFetch(`${API_BASE}/materials/${m.id}/price-trend`)
-      .then(res => res.json())
-      .then(json => {
-        if (json.annualTrendPercent !== undefined && json.annualTrendPercent !== null) {
-          setTrend(json.annualTrendPercent);
-        }
-      })
-      .catch(err => console.error("Error fetching trend:", err));
-  }, [m.id, authFetch, API_BASE]);
-
-  const loadExplanation = () => {
-    setLoadingExplanation(true);
-    authFetch(`${API_BASE}/materials/${m.id}/price-trend-explanation`)
-      .then(res => res.json())
-      .then(json => {
-        setExplanation(json.explanation);
-        setLoadingExplanation(false);
-      })
-      .catch(err => {
-        console.error("Error fetching explanation:", err);
-        setLoadingExplanation(false);
-      });
-  };
-
-  return (
-    <>
-      <tr key={m.id}>
-        <td className="px-5 py-4"><p className="font-medium">{m.name}</p><p className="mt-1 text-xs text-slate-400">{m.id}</p></td>
-        <td className="px-5 py-4 text-slate-600">{m.category}</td>
-        <td className="px-5 py-4 font-medium">{m.quantity}</td>
-        <td className="px-5 py-4 text-slate-600">{m.unit}</td>
-        <td className="px-5 py-4 text-slate-600">{m.supplier}</td>
-        <td className="px-5 py-4 font-medium">
-          {formatCurrency(m.cost)}
-          {trend !== null && (
-            <div className="mt-1 text-xs text-slate-500 flex items-center gap-1">
-              {trend > 0 ? `↑ ${trend}%/year` : trend < 0 ? `↓ ${Math.abs(trend)}%/year` : `0%/year`}
-              <button onClick={loadExplanation} className="text-blue-500 underline ml-1 hover:text-blue-700">Explain</button>
-            </div>
-          )}
-        </td>
-        <td className="px-5 py-4"><StatusBadge status={m.status} /></td>
-        <td className="px-5 py-4">{actions}</td>
-      </tr>
-      {explanation && (
-        <tr>
-          <td colSpan="8" className="px-5 py-3 bg-slate-50 text-sm text-slate-700 border-b border-slate-200">
-            <strong>AI Trend Analysis (based on this project's own recorded price history):</strong> {explanation}
-            <button onClick={() => setExplanation(null)} className="ml-2 text-xs text-slate-400 underline">Dismiss</button>
-          </td>
-        </tr>
-      )}
-      {loadingExplanation && (
-        <tr>
-          <td colSpan="8" className="px-5 py-3 bg-slate-50 text-sm text-slate-500 border-b border-slate-200">
-            Loading AI explanation...
-          </td>
-        </tr>
-      )}
-    </>
-  );
-}
-
 export function Materials() {
-  return <PageShell type="materials" columns={[{ label: "Material Name", key: "name" }, { label: "Category", key: "category" }, { label: "Quantity", key: "quantity" }, "Unit", { label: "Supplier", key: "supplier" }, { label: "Cost", key: "cost" }, { label: "Stock Status", key: "status" }, "Actions"]} renderRow={(m, actions) => <MaterialRow key={m.id} m={m} actions={actions} />} />;
+  return <PageShell type="materials" columns={[{ label: "Material Name", key: "name" }, { label: "Category", key: "category" }, { label: "Quantity", key: "quantity" }, "Unit", { label: "Supplier", key: "supplier" }, { label: "Cost", key: "cost" }, { label: "Stock Status", key: "status" }, "Actions"]} renderRow={(m, actions) => <tr key={m.id}><td className="px-5 py-4"><p className="font-medium">{m.name}</p><p className="mt-1 text-xs text-slate-400">{m.id}</p></td><td className="px-5 py-4 text-slate-600">{m.category}</td><td className="px-5 py-4 font-medium">{m.quantity}</td><td className="px-5 py-4 text-slate-600">{m.unit}</td><td className="px-5 py-4 text-slate-600">{m.supplier}</td><td className="px-5 py-4 font-medium">{formatCurrency(m.cost)}</td><td className="px-5 py-4"><StatusBadge status={m.status} /></td><td className="px-5 py-4">{actions}</td></tr>} />;
 }
 
 export function Expenses() {
@@ -381,35 +259,3 @@ export function Expenses() {
   return <PageShell type="expenses" summary={summary} columns={["Expense ID", { label: "Date", key: "date" }, { label: "Description", key: "description" }, { label: "Project", key: "project" }, { label: "Category", key: "category" }, { label: "Amount", key: "amount" }, { label: "Approval", key: "approval" }, "Actions"]} extraFilters={(list) => <SelectFilter value={list.secondaryFilter} onChange={(event) => list.setSecondaryFilter(event.target.value)} options={projects.map((project) => project.name)} label="All projects" />} renderRow={(e, actions) => <tr key={e.id}><td className="px-5 py-4 text-xs text-slate-500">{e.id}</td><td className="whitespace-nowrap px-5 py-4">{formatDate(e.date)}</td><td className="px-5 py-4 font-medium">{e.description}</td><td className="px-5 py-4 text-slate-600">{e.project?.name || e.project || "Unassigned"}</td><td className="px-5 py-4"><Badge tone="blue">{e.category}</Badge></td><td className="px-5 py-4 font-semibold">{formatCurrency(e.amount)}</td><td className="px-5 py-4"><StatusBadge status={e.approval} /></td><td className="px-5 py-4">{actions}</td></tr>} />;
 }
 
-export function Vendors() {
-  return <PageShell type="vendors" columns={[{ label: "Name", key: "name" }, { label: "Contact", key: "contactPerson" }, "Phone", "Email", { label: "Status", key: "status" }, "Actions"]} renderRow={(v, actions) => <tr key={v.id}><td className="px-5 py-4"><p className="font-medium">{v.name}</p><p className="mt-1 text-xs text-slate-400">{v.id}</p></td><td className="px-5 py-4 text-slate-600">{v.contactPerson}</td><td className="px-5 py-4 text-slate-600">{v.phoneNumber}</td><td className="px-5 py-4 text-slate-600">{v.email}</td><td className="px-5 py-4"><StatusBadge status={v.status} /></td><td className="px-5 py-4">{actions}</td></tr>} />;
-}
-
-export function Payments() {
-  const { payments, accessibleProjects: projects } = useAppData();
-  const summary = (
-    <div className="mb-6 grid gap-4 sm:grid-cols-3">
-      <Card className="p-5"><p className="text-sm text-slate-500">Total Payments</p><p className="mt-2 text-2xl font-bold">{payments.length}</p></Card>
-      <Card className="p-5"><p className="text-sm text-slate-500">Total Paid Amount</p><p className="mt-2 text-2xl font-bold">{formatCurrency(payments.filter(p => p.status === "PAID").reduce((sum, p) => sum + (p.amount || 0), 0))}</p></Card>
-      <Card className="p-5"><p className="text-sm text-slate-500">Pending Approvals</p><p className="mt-2 text-2xl font-bold">{payments.filter(p => p.status === "PENDING_APPROVAL").length}</p></Card>
-    </div>
-  );
-  return <PageShell type="payments" summary={summary} columns={["Payment ID", { label: "Project", key: "project" }, { label: "Vendor", key: "vendor" }, { label: "Description", key: "description" }, { label: "Amount", key: "amount" }, { label: "Due Date", key: "dueDate" }, { label: "Status", key: "status" }, "Actions"]} extraFilters={(list) => <SelectFilter value={list.secondaryFilter} onChange={(event) => list.setSecondaryFilter(event.target.value)} options={projects.map((project) => project.name)} label="All projects" />} renderRow={(p, actions) => {
-    let effectiveStatus = p.status;
-    if (p.status === "APPROVED" && p.dueDate && new Date(p.dueDate) < new Date()) {
-      effectiveStatus = "OVERDUE";
-    }
-    return (
-      <tr key={p.id}>
-        <td className="px-5 py-4 text-xs text-slate-500">{p.id}</td>
-        <td className="px-5 py-4 text-slate-600">{p.project?.name || p.project}</td>
-        <td className="px-5 py-4 text-slate-600">{p.vendor?.name || p.vendor}</td>
-        <td className="px-5 py-4 font-medium">{p.description}</td>
-        <td className="px-5 py-4 font-semibold">{formatCurrency(p.amount)}</td>
-        <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatDate(p.dueDate)}</td>
-        <td className="px-5 py-4"><StatusBadge status={effectiveStatus} /></td>
-        <td className="px-5 py-4">{actions}</td>
-      </tr>
-    );
-  }} />;
-}

@@ -58,7 +58,6 @@ export default function Dashboard() {
     loading,
     error,
     financialSummaries,
-    payments,
   } = useAppData();
 
   const role = currentUser.role;
@@ -135,12 +134,10 @@ export default function Dashboard() {
     "Site Engineer": [
       ["Submit Daily Report", "/daily-reports", "progress", false],
       ["View Progress", "/progress", "projects", false],
-      ["Open Reports", "/reports", "expenses", false],
     ],
     Accountant: [
       ["Add Expense", "/expenses", "expenses", true],
       ["Review Expenses", "/expenses", "check", false],
-      ["Management Reports", "/reports", "progress", false],
     ],
   }[role] || [];
 
@@ -258,7 +255,6 @@ export default function Dashboard() {
         <AccountantWorkspace
           projects={projects}
           expenses={expenses}
-          payments={payments}
           financialSummaries={financialSummaries}
           navigate={navigate}
         />
@@ -827,42 +823,20 @@ function EngineerWorkspace({ projects, reports, workers, navigate }) {
   );
 }
 
-function AccountantWorkspace({ projects, expenses, payments, financialSummaries, navigate }) {
-
-  const now = new Date();
-  const nextWeek = new Date();
-  nextWeek.setDate(now.getDate() + 7);
-
-  const overduePayments = payments.filter(p => p.status === "APPROVED" && p.dueDate && new Date(p.dueDate) < now);
-  const upcomingPayments = payments.filter(p => p.status === "APPROVED" && p.dueDate && new Date(p.dueDate) >= now && new Date(p.dueDate) <= nextWeek);
-  const upcomingAmount = upcomingPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+function AccountantWorkspace({ projects, expenses, financialSummaries, navigate }) {
 
   return (
     <div className="mt-6 space-y-6">
-      {/* Needs Attention Column */}
-      {(overduePayments.length > 0 || upcomingPayments.length > 0) && (
-        <Card className="p-5 bg-white border-l-4 border-l-safety-orange">
-          <h2 className="font-extrabold font-industry tracking-wider text-blueprint-navy uppercase text-sm mb-1">Financial Alerts</h2>
-          <div className="mt-4 space-y-3">
-            {overduePayments.length > 0 && (
-              <AttentionItem tone="rose" icon="warning" title={`${overduePayments.length} payments overdue`} detail="Process these immediately to avoid delays." onClick={() => navigate("/payments")} />
-            )}
-            {upcomingPayments.length > 0 && (
-              <AttentionItem tone="amber" icon="check" title={`${formatCurrency(upcomingAmount)} due within the next 7 days`} detail="Prepare for upcoming cash outflows." onClick={() => navigate("/payments")} />
-            )}
-          </div>
-        </Card>
-      )}
 
       {/* Project Financial Summaries Table */}
       <Card className="overflow-hidden bg-white">
         <SectionHeading
           title="Project Financial Summary"
-          description="High-level view of project budgets, expenses, and payment statuses."
+          description="High-level view of project budgets and expenses."
         />
         {financialSummaries.length ? (
           <div className="overflow-x-auto">
-            <Table columns={["Project", "Budget", "Total Expenses", "Total Paid", "Approved (Unpaid)", "Pending Approval", "Remaining Budget", "Overdue"]}>
+            <Table columns={["Project", "Budget", "Total Expenses", "Remaining Budget"]}>
               {financialSummaries.map((summary) => (
                 <tr key={summary.projectId} className="hover:bg-blueprint-navy/[0.01]">
                   <td className="px-5 py-4">
@@ -874,26 +848,10 @@ function AccountantWorkspace({ projects, expenses, payments, financialSummaries,
                   <td className="px-5 py-4 text-xs font-bold text-slate-600 font-mono">
                     {formatCurrency(summary.totalExpenses)}
                   </td>
-                  <td className="px-5 py-4 text-xs font-bold text-emerald-600 font-mono">
-                    {formatCurrency(summary.totalPaid)}
-                  </td>
-                  <td className="px-5 py-4 text-xs font-bold text-amber-600 font-mono">
-                    {formatCurrency(summary.approvedUnpaid)}
-                  </td>
-                  <td className="px-5 py-4 text-xs font-bold text-slate-400 font-mono">
-                    {formatCurrency(summary.pendingApproval)}
-                  </td>
                   <td className="px-5 py-4 text-xs font-bold font-mono">
                     <span className={summary.remainingBudget < 0 ? "text-red-600" : "text-emerald-600"}>
                       {formatCurrency(summary.remainingBudget)}
                     </span>
-                  </td>
-                  <td className="px-5 py-4 text-xs font-bold">
-                    {summary.overdueCount > 0 ? (
-                      <span className="text-red-600">{summary.overdueCount}</span>
-                    ) : (
-                      <span className="text-slate-400">0</span>
-                    )}
                   </td>
                 </tr>
               ))}

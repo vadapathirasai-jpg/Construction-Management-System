@@ -4,10 +4,10 @@ const AppDataContext = createContext(null);
 const API_BASE = "http://localhost:8080";
 
 const permissions = {
-  Admin: ["manageUsers", "createProject", "manageWorkers", "manageMaterials", "manageExpenses", "viewReports", "dailyReport", "delete", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones", "manageVendors", "managePayments", "viewPayments", "viewVendors"],
-  "Project Manager": ["manageWorkers", "manageMaterials", "manageExpenses", "viewReports", "dailyReport", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones", "approvePayments", "viewPayments"],
-  "Site Engineer": ["manageWorkers", "viewReports", "dailyReport", "viewWorkers", "viewMaterials", "viewMilestones", "createPayment", "viewPayments"],
-  Accountant: ["manageExpenses", "viewReports", "viewMilestones", "manageVendors", "processPayments", "viewPayments", "viewVendors", "viewWorkers"],
+  Admin: ["manageUsers", "createProject", "manageWorkers", "manageMaterials", "manageExpenses", "dailyReport", "delete", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones"],
+  "Project Manager": ["manageWorkers", "manageMaterials", "manageExpenses", "dailyReport", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones"],
+  "Site Engineer": ["manageWorkers", "dailyReport", "viewWorkers", "viewMaterials", "viewMilestones"],
+  Accountant: ["manageExpenses", "viewMilestones", "viewWorkers"],
 };
 
 const normalizeRole = (role) => {
@@ -28,8 +28,6 @@ export function AppDataProvider({ children }) {
   const [expenses, setExpenses] = useState([]);
   const [dailyReports, setDailyReports] = useState([]);
   const [users, setUsers] = useState([]);
-  const [vendors, setVendors] = useState([]);
-  const [payments, setPayments] = useState([]);
   const [financialSummaries, setFinancialSummaries] = useState([]);
   const [assignedProjects, setAssignedProjects] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -103,8 +101,6 @@ export function AppDataProvider({ children }) {
       ["materials", "materials", setMaterials],
       ["expenses", "expenses", setExpenses],
       ["daily reports", "daily-reports", setDailyReports],
-      ["vendors", "vendors", setVendors],
-      ["payments", "payments", setPayments],
       ["financial summaries", "financial-summary", setFinancialSummaries],
     ];
 
@@ -173,8 +169,6 @@ export function AppDataProvider({ children }) {
       setExpenses([]);
       setDailyReports([]);
       setUsers([]);
-      setVendors([]);
-      setPayments([]);
       setFinancialSummaries([]);
       setError("");
       setLoading(false);
@@ -493,12 +487,11 @@ export function AppDataProvider({ children }) {
   const filteredWorkers = currentUser?.role === "Admin" ? workers : workers.filter((w) => accessibleProjectNames.has(w.project?.name || w.project));
   const filteredMaterials = currentUser?.role === "Admin" ? materials : materials.filter((m) => accessibleProjectNames.has(m.project?.name || m.project));
   const filteredExpenses = currentUser?.role === "Admin" ? expenses : expenses.filter((e) => accessibleProjectNames.has(e.project?.name || e.project));
-  const filteredPayments = currentUser?.role === "Admin" ? payments : payments.filter((p) => accessibleProjectNames.has(p.project?.name || p.project));
   const filteredDailyReports = currentUser?.role === "Admin" ? dailyReports : dailyReports.filter((r) => accessibleProjectIds.has(r.projectId));
 
   const contextValue = useMemo(() => ({
-    projects, accessibleProjects, projectScope, workers: filteredWorkers, materials: filteredMaterials, expenses: filteredExpenses, dailyReports: filteredDailyReports, users, vendors, payments: filteredPayments, financialSummaries, currentUser, token, loading, error, refresh: fetchData, login, register, resendVerification, verifyUser, logout, can, addDailyReport, add, update, remove, authFetch, API_BASE, getMilestones, addMilestone, updateMilestone, removeMilestone
-  }), [projects, accessibleProjects, projectScope, filteredWorkers, filteredMaterials, filteredExpenses, filteredDailyReports, users, vendors, filteredPayments, financialSummaries, currentUser, token, loading, error, fetchData, login, register, resendVerification, verifyUser, logout, can, addDailyReport, add, update, remove, authFetch, getMilestones, addMilestone, updateMilestone, removeMilestone]);
+    projects, accessibleProjects, projectScope, workers: filteredWorkers, materials: filteredMaterials, expenses: filteredExpenses, dailyReports: filteredDailyReports, users, financialSummaries, currentUser, token, loading, error, refresh: fetchData, login, register, resendVerification, verifyUser, logout, can, addDailyReport, add, update, remove, authFetch, API_BASE, getMilestones, addMilestone, updateMilestone, removeMilestone
+  }), [projects, accessibleProjects, projectScope, filteredWorkers, filteredMaterials, filteredExpenses, filteredDailyReports, users, financialSummaries, currentUser, token, loading, error, fetchData, login, register, resendVerification, verifyUser, logout, can, addDailyReport, add, update, remove, authFetch, getMilestones, addMilestone, updateMilestone, removeMilestone]);
 
 return <AppDataContext.Provider value={contextValue}>{children}</AppDataContext.Provider>;}
 

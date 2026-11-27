@@ -12,10 +12,7 @@ const navigation = [
   ["Expenses", "/expenses", "expenses", "manageExpenses"],
   ["Progress", "/progress", "progress", null],
   ["Daily Reports", "/daily-reports", "progress", "dailyReport"],
-  ["Analytics & Reports", "/reports", "expenses", "viewReports"],
-  ["Data Governance & Users", "/users", "profile", "manageUsers"],
-  ["Vendors", "/vendors", "building", "viewVendors"],
-  ["Payments", "/payments", "check", "viewPayments"],
+  ["User Management", "/users", "profile", "manageUsers"],
 ];
 
 function Sidebar({ open, onClose }) {

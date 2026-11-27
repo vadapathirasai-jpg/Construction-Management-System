@@ -36,13 +36,10 @@ export default function Materials() {
   const {
     materials = [],
     accessibleProjects: projects = [],
-    vendors = [],
     add,
     update,
     remove,
     can,
-    authFetch,
-    API_BASE,
   } = useAppData();
 
   // View state
@@ -72,7 +69,7 @@ export default function Materials() {
   const [movementSaving, setMovementSaving] = useState(false);
   const [movementError, setMovementError] = useState("");
 
-  // AI Trend Explanation Modal
+  // AI Trend Explanation Modal - kept for backward compat but always null (price history removed)
   const [trendModal, setTrendModal] = useState({
     isOpen: false,
     material: null,
@@ -215,7 +212,7 @@ export default function Materials() {
         category: CATEGORY_OPTIONS[0],
         quantity: 0,
         unit: "Bags",
-        supplier: vendors[0]?.name || "",
+        supplier: "",
         cost: "",
         project: selectedProject || projects[0]?.id || "",
       });
@@ -360,46 +357,15 @@ export default function Materials() {
     }
   };
 
-  // Load AI Price Trend Analysis
+  // Load AI Price Trend Analysis (price history removed; always returns no trend)
   const handleOpenTrend = async (material) => {
     setTrendModal({
       isOpen: true,
       material,
       trend: null,
-      explanation: "",
-      loading: true,
+      explanation: "No detailed price history available yet.",
+      loading: false,
     });
-
-    try {
-      const trendRes = await authFetch(`${API_BASE}/materials/${material.id}/price-trend`);
-      let trendVal = null;
-      if (trendRes.ok) {
-        const json = await trendRes.json();
-        trendVal = json.annualTrendPercent;
-      }
-
-      const expRes = await authFetch(`${API_BASE}/materials/${material.id}/price-trend-explanation`);
-      let expVal = "No detailed price history available yet.";
-      if (expRes.ok) {
-        const json = await expRes.json();
-        expVal = json.explanation;
-      }
-
-      setTrendModal({
-        isOpen: true,
-        material,
-        trend: trendVal,
-        explanation: expVal,
-        loading: false,
-      });
-    } catch (err) {
-      console.error("Trend fetch error:", err);
-      setTrendModal((prev) => ({
-        ...prev,
-        explanation: "Unable to load AI price trend insights.",
-        loading: false,
-      }));
-    }
   };
 
   // Export CSV
@@ -1101,35 +1067,19 @@ export default function Materials() {
                 </div>
               </div>
 
-              {/* Supplier / Vendor */}
+              {/* Supplier */}
               <div>
                 <label className="block text-xs font-mono font-bold uppercase text-slate-700 mb-1">
-                  Supplier / Vendor
+                  Supplier
                 </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter vendor name or select from list"
-                    value={formValues.supplier}
-                    onChange={(e) => setFormValues({ ...formValues, supplier: e.target.value })}
-                    className="form-control text-xs"
-                    disabled={saving}
-                  />
-                  {vendors.length > 0 && (
-                    <select
-                      onChange={(e) => e.target.value && setFormValues({ ...formValues, supplier: e.target.value })}
-                      className="form-control w-auto text-xs font-mono"
-                      defaultValue=""
-                    >
-                      <option value="">Vendors...</option>
-                      {vendors.map((v) => (
-                        <option key={v.id} value={v.name}>
-                          {v.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+                <input
+                  type="text"
+                  placeholder="Enter supplier name"
+                  value={formValues.supplier}
+                  onChange={(e) => setFormValues({ ...formValues, supplier: e.target.value })}
+                  className="form-control text-xs"
+                  disabled={saving}
+                />
               </div>
 
               {/* Live Initial Valuation Calculation */}

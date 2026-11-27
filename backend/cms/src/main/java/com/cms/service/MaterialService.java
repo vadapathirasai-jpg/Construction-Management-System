@@ -5,7 +5,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -16,12 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.cms.entity.Material;
 import com.cms.entity.Project;
-import com.cms.entity.MaterialPriceHistory;
 import com.cms.dto.BudgetGapEstimate;
 import com.cms.repository.MaterialRepository;
 import com.cms.repository.ProjectRepository;
-import com.cms.repository.MaterialPriceHistoryRepository;
-import com.cms.service.ProjectAssignmentService;
 
 @Service
 public class MaterialService {
@@ -31,9 +27,6 @@ public class MaterialService {
 
     @Autowired
     private ProjectRepository projectRepository;
-
-    @Autowired
-    private MaterialPriceHistoryRepository materialPriceHistoryRepository;
 
     @Autowired
     private ProjectAssignmentService projectAssignmentService;
@@ -49,14 +42,6 @@ public class MaterialService {
         }
 
         normalizeMaterial(material);
-        
-        MaterialPriceHistory history = new MaterialPriceHistory();
-        history.setId(generateMaterialPriceHistoryId());
-        history.setMaterialId(material.getId());
-        history.setOldCost(null);
-        history.setNewCost(material.getCost());
-        history.setChangedDate(LocalDate.now());
-        materialPriceHistoryRepository.save(history);
 
         return materialRepository.save(material);
     }
@@ -95,7 +80,6 @@ public class MaterialService {
         Material material = materialRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Material not found"));
 
-        BigDecimal oldCost = material.getCost();
         BigDecimal newCost = updated.getCost();
 
         material.setName(updated.getName());
@@ -110,16 +94,6 @@ public class MaterialService {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         if (!projectAssignmentService.canUserAccessProject(email, validatedProject.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not assigned to this project.");
-        }
-
-        if (newCost != null && (oldCost == null || newCost.compareTo(oldCost) != 0)) {
-            MaterialPriceHistory history = new MaterialPriceHistory();
-            history.setId(generateMaterialPriceHistoryId());
-            history.setMaterialId(material.getId());
-            history.setOldCost(oldCost);
-            history.setNewCost(newCost);
-            history.setChangedDate(LocalDate.now());
-            materialPriceHistoryRepository.save(history);
         }
 
         material.setProject(validatedProject);
@@ -170,71 +144,12 @@ public class MaterialService {
         return id;
     }
 
-    private String generateMaterialPriceHistoryId() {
-        String id;
-        do {
-            id = "MPH-" +UUID.randomUUID().toString().substring(0,8).toUpperCase();
-        } 
-        while(materialPriceHistoryRepository.existsById(id));
-
-        return id;
-    }
-
     public Integer computeAnnualPriceTrendPercent(String materialId) {
-        List<MaterialPriceHistory> history = materialPriceHistoryRepository.findByMaterialIdOrderByChangedDateAsc(materialId);
-        if (history == null || history.size() < 2) {
-            return null;
-        }
-
-        MaterialPriceHistory first = history.get(0);
-        MaterialPriceHistory last = history.get(history.size() - 1);
-
-        if (first.getNewCost() == null || last.getNewCost() == null || first.getNewCost().compareTo(BigDecimal.ZERO) == 0) {
-            return null;
-        }
-
-        long daysBetween = ChronoUnit.DAYS.between(first.getChangedDate(), last.getChangedDate());
-        if (daysBetween <= 0) {
-            return null;
-        }
-
-        double percentageChange = (last.getNewCost().doubleValue() - first.getNewCost().doubleValue()) / first.getNewCost().doubleValue();
-        
-        // Dampen short-span extrapolation to avoid unrealistic annualized swings
-        double effectiveDays = Math.max(30.0, (double) daysBetween);
-        double annualRate = percentageChange * (365.25 / effectiveDays);
-
-        // Clamp between -50% and +50% annualized construction cost inflation
-        int clampedPercent = (int) Math.round(Math.max(-50.0, Math.min(50.0, annualRate * 100)));
-        return clampedPercent;
+        return null;
     }
 
     public BudgetGapEstimate estimateInflationGap(String materialId, double remainingQuantityNeeded, LocalDate projectEndDate) {
-        Integer annualTrendPercent = computeAnnualPriceTrendPercent(materialId);
-        if (annualTrendPercent == null) {
-            return null;
-        }
-
-        Material material = materialRepository.findById(materialId).orElse(null);
-        if (material == null || material.getCost() == null) {
-            return null;
-        }
-
-        double currentCost = material.getCost().doubleValue();
-
-        long daysToProjectEnd = ChronoUnit.DAYS.between(LocalDate.now(), projectEndDate);
-        if (daysToProjectEnd < 0) {
-            daysToProjectEnd = 0;
-        }
-
-        double projectedIncreasePercent = (annualTrendPercent / 100.0) * (daysToProjectEnd / 365.25);
-        double projectedFutureCost = currentCost * (1 + projectedIncreasePercent);
-
-        double originalEstimatedTotal = currentCost * remainingQuantityNeeded;
-        double projectedEstimatedTotal = projectedFutureCost * remainingQuantityNeeded;
-        double estimatedGap = projectedEstimatedTotal - originalEstimatedTotal;
-
-        return new BudgetGapEstimate(currentCost, projectedFutureCost, remainingQuantityNeeded, originalEstimatedTotal, projectedEstimatedTotal, estimatedGap);
+        return null;
     }
     
 }
