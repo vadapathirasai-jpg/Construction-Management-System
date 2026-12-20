@@ -4,20 +4,21 @@ FROM node:20-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
-
 RUN npm install
 
 COPY . .
 
+ARG REACT_APP_API_BASE=http://localhost:8080
+ENV REACT_APP_API_BASE=$REACT_APP_API_BASE
+
 RUN npm run build
 
-# Stage 2: Deploy to Tomcat
-FROM tomcat:9.0-jdk11
+# Stage 2: Serve with Nginx
+FROM nginx:alpine
 
-RUN rm -rf /usr/local/tomcat/webapps/*
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/build /usr/share/nginx/html
 
-COPY --from=build /app/build /usr/local/tomcat/webapps/ROOT
+EXPOSE 80
 
-EXPOSE 8080
-
-CMD ["catalina.sh", "run"]
+CMD ["nginx", "-g", "daemon off;"]
