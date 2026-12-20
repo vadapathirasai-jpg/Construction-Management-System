@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 
 const AppDataContext = createContext(null);
-const API_BASE = "http://localhost:8080";
+const API_BASE = process.env.REACT_APP_API_BASE || "http://localhost:8080";
 
 const permissions = {
   Admin: ["manageUsers", "createProject", "manageWorkers", "manageMaterials", "manageExpenses", "dailyReport", "delete", "viewWorkers", "viewMaterials", "manageMilestones", "viewMilestones"],

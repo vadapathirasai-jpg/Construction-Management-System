@@ -3,6 +3,7 @@ package com.cms.config;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -12,11 +13,12 @@ import java.util.Date;
 @Component
 public class JwtUtils {
 
-    private static final String SECRET_KEY_STR = "sai_vada_secret_key_buildtrack_construction_management_system_secret_key_long_enough_256bit";
+    @Value("${jwt.secret:sai_vada_secret_key_buildtrack_construction_management_system_secret_key_long_enough_256bit}")
+    private String secretKeyStr;
     private static final long EXPIRATION_TIME = 86400000; // 24 hours in milliseconds
 
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET_KEY_STR.getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(secretKeyStr.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(String email, String name, String role) {
