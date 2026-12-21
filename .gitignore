@@ -15,5 +15,4 @@ frontend/.env
 # General
 .env
 .DS_Store
-*.log"backend/cms/src/main/resources/application.properties" 
-backend/cms/src/main/resources/application.properties 
+*.log
